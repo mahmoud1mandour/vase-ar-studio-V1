@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>استوديو تلوين الفخار AR</title>
+<style>
+:root{--bg:#f4efe8;--panel:#fffdf9;--fg:#2f2820;--mut:#8a7e70;--line:#e3d9cb;--acc:#b85c38;--ok:#3e8e5a}
+@media (prefers-color-scheme:dark){:root{--bg:#181512;--panel:#241f1a;--fg:#f1e8dc;--mut:#a09384;--line:#3a322a;--acc:#e0845c}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,"Segoe UI",Tahoma,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0)}
+header{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:1rem;margin:0;flex:1}
+button{font:inherit;color:inherit;cursor:pointer}
+.ib{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-width:40px;height:40px;font-size:1.1rem}
+.ib:active{transform:scale(.94)}.ib.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.ar{background:var(--ok);color:#fff;border:0;border-radius:20px;padding:0 14px;height:40px;font-weight:600}
+main{flex:1;min-height:0;position:relative;background:radial-gradient(circle at 50% 40%,var(--panel),var(--bg))}
+#c{width:100%;height:100%;display:block;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);padding:20px;text-align:center}
+#hint{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:.78rem;color:var(--mut);pointer-events:none}
+#panel{background:var(--panel);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0));display:grid;gap:10px;max-height:46vh;overflow:auto}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tool{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 2px;display:grid;gap:2px;justify-items:center;font-size:.8rem}
+.tool span{font-size:1.4rem}.tool.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--bg));font-weight:600}
+.sl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sl label{font-size:.76rem;color:var(--mut);display:grid;gap:2px}
+.sl input{width:100%;accent-color:var(--acc)}
+.sw{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.sw button{width:32px;height:32px;border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
+.sw button.on{box-shadow:0 0 0 3px var(--fg)}
+.sw input{width:38px;height:38px;border:0;background:none;padding:0}
+.sw .fill{margin-inline-start:auto;border:1px solid var(--line);background:var(--bg);width:auto;height:34px;border-radius:10px;padding:0 12px;box-shadow:none;font-size:.82rem}
+#modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:9;padding:12px}
+#sheet{background:var(--panel);border-radius:18px;width:min(560px,100%);padding:12px;display:grid;gap:10px}
+#mvbox model-viewer{width:100%;height:56vh;background:transparent}
+.arbtn{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:var(--ok);color:#fff;border:0;border-radius:24px;padding:13px 22px;font-size:1rem;font-weight:700;box-shadow:0 3px 10px #0005}
+.row{display:flex;gap:8px}.row>*{flex:1;text-align:center;text-decoration:none;color:inherit;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px;font-size:.9rem}
+.note{font-size:.76rem;color:var(--mut);margin:0}
+#arroot{position:fixed;inset:0;pointer-events:none;visibility:hidden;background:transparent;touch-action:none;z-index:20}
+#arroot.live{pointer-events:auto;visibility:visible}
+#artop{position:absolute;top:calc(10px + env(safe-area-inset-top,0));left:10px;right:10px;display:flex;gap:6px;justify-content:space-between;pointer-events:none}
+#artop button{pointer-events:auto}#artop .g{display:flex;gap:6px}
+#arhint{position:absolute;top:calc(66px + env(safe-area-inset-top,0));left:12px;right:12px;text-align:center;background:#000b;color:#fff;border-radius:12px;padding:9px;font-size:.85rem;pointer-events:none}
+#arroot #panel{position:absolute;left:0;right:0;bottom:0;max-height:40vh;background:color-mix(in srgb,var(--panel) 92%,transparent);border-radius:16px 16px 0 0}
+</style></head><body>
+<header><h1>🏺 استوديو تلوين الفخار</h1>
+<button class="ib" id="undo" title="تراجع">↶</button><button class="ib" id="redo" title="إعادة">↷</button>
+<button class="ib modebtn" title="وضع التدوير">✋</button>
+<button class="ar" id="arBtn">📱 AR</button></header>
+<main><canvas id="c"></canvas><div id="load">جارٍ تحميل الفازة…</div><div id="hint">ابدئي السحب على الفازة للرسم · ابدئي من الخلفية للتدوير</div></main>
+<section id="panel">
+<div class="tools">
+<button class="tool on" data-tool="brush"><span>🖌️</span>فرشاة</button>
+<button class="tool" data-tool="blend"><span>🌫️</span>دمج</button>
+<button class="tool" data-tool="pot"><span>🏺</span>ملمس فخار</button>
+<button class="tool" data-tool="erase"><span>🧽</span>ممحاة</button></div>
+<div class="sl">
+<label>الحجم<input type="range" id="size" min="3" max="60" value="14"></label>
+<label>الشفافية<input type="range" id="flow" min="5" max="100" value="75"></label>
+<label>الحدّة<input type="range" id="hard" min="0" max="100" value="55"></label></div>
+<div class="sw" id="sw"><input type="color" id="pick" value="#b85c38"><button class="fill" id="fill">🪣 املئي الكل</button></div>
+</section>
+<div id="arroot"><div id="artop"><button class="ib" id="arexit">✕</button><div class="g"><button class="ib" id="undo2">↶</button><button class="ib" id="redo2">↷</button><button class="ib modebtn">✋</button></div><button class="ib" id="arplace" style="min-width:56px">📍</button></div><div id="arhint">الفازة قدّامك دلوقتي · حرّكي الموبايل لحد ما تظهر الحلقة الخضرا على الأرض، ودوسي على الشاشة أو 📍 عشان تثبّتيها · صباعين للتكبير والتدوير</div></div>
+<div id="modal" hidden><div id="sheet"><div id="mvbox"></div>
+<p class="note">الـ AR بيشتغل من Chrome على أندرويد (محتاج Google Play Services for AR). الرسم بيظهر على الفازة في الكاميرا.</p>
+<div class="row"><a id="dl">⬇️ تحميل GLB</a><button id="close">إغلاق</button></div></div></div>
+<script src="three.min.js"></script><script src="OrbitControls.js"></script><script src="GLTFLoader.js"></script><script src="GLTFExporter.js"></script>
+<script>
+/* ===== V1 — نفس الواجهة، محرّك أسرع للكاميرا والرسم =====
+   أهم التغييرات:
+   1) سياق WebGL متوافق مع XR من البداية (مفيش إعادة إنشاء للسياق لما الكاميرا تفتح).
+   2) الفازة بتظهر فوراً قدّام الكاميرا وبتتبع السطح لحد ما تثبّتيها (مش مستنية الحلقة الخضرا).
+   3) تكبير/تصغير وتدوير بصباعين في الـ AR فوري بدون تأخير.
+   4) رفع الجزء المتغيّر بس من الـ texture بدل الصورة كلها كل فريم.
+   5) معالجة اللمس مرة واحدة في الفريم + بحث أسرع عن نقطة اللمس على الفازة.
+   6) الظل بيتحسب لما الفازة تتحرك بس، والرسم في الوضع العادي بيحصل لما فيه تغيير بس.
+   7) model-viewer بيتحمّل بس لو احتجناه (كان بيحمّل نسخة تانية من three.js مع فتح الصفحة).
+*/
+const $=s=>document.querySelector(s),mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const W=1536,H=768,cv=$('#c');
+const ctxAttr={antialias:true,alpha:true,xrCompatible:true};
+const gl=cv.getContext('webgl2',ctxAttr)||cv.getContext('webgl',ctxAttr);
+const isGL2=typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext;
+const renderer=new THREE.WebGLRenderer({canvas:cv,context:gl,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.xr.enabled=true;
+let needsRender=true;const shadowsDirty=()=>{renderer.shadowMap.needsUpdate=true;needsRender=true};
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,.01,10);cam.position.set(0,.2,.62);const holder=new THREE.Group();scene.add(holder);
+const ctrl=new THREE.OrbitControls(cam,cv);ctrl.target.set(0,.12,0);ctrl.enableDamping=true;ctrl.dampingFactor=.14;ctrl.enablePan=false;ctrl.minDistance=.25;ctrl.maxDistance=1.2;ctrl.update();
+ctrl.addEventListener('change',()=>needsRender=true);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a7a68,.95));
+const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(.5,.9,.6);dl.castShadow=true;dl.shadow.mapSize.set(1024,1024);
+Object.assign(dl.shadow.camera,{left:-.4,right:.4,top:.4,bottom:-.4,near:.1,far:3});holder.add(dl,dl.target);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(.5,48),new THREE.ShadowMaterial({opacity:.22}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;holder.add(ground);
+/* canvases */
+const paint=mk(W,H),pc=paint.getContext('2d'),base=mk(W,H),bc=base.getContext('2d'),bump=mk(W,H),kc=bump.getContext('2d');
+const grain=mk(256,256),gc=grain.getContext('2d'),sm=mk(72,72),sc2=sm.getContext('2d'),gd=sc2.createImageData(72,72);
+for(let i=0;i<5184;i++)gd.data[i*4+3]=Math.random()<.55?255:Math.random()*120;sc2.putImageData(gd,0,0);
+gc.imageSmoothingEnabled=true;gc.drawImage(sm,0,0,256,256);
+gc.fillStyle='#000';gc.globalAlpha=.3;for(let k=0;k<160;k++){gc.beginPath();gc.arc(Math.random()*256,Math.random()*256,2+Math.random()*5,0,6.28);gc.fill()}
+bc.fillStyle='#E6CCA5';bc.fillRect(0,0,W,H);
+kc.fillStyle='#808080';kc.fillRect(0,0,W,H);
+pc.drawImage(base,0,0);
+const tex=new THREE.CanvasTexture(paint),bumpTex=new THREE.CanvasTexture(bump);
+for(const t of[tex,bumpTex]){t.flipY=false;t.anisotropy=8}tex.encoding=THREE.sRGBEncoding;
+/* ---- partial texture upload: only the rectangle that changed goes to the GPU ---- */
+const dP={r:null},dK={r:null};let paintVer=0;
+function mark(d,x,y,rx,ry){if(d.r==='full')return;const a=Math.floor(x-rx-2),b=Math.floor(y-ry-2),c=Math.ceil(x+rx+2),e=Math.ceil(y+ry+2);
+if(!d.r)d.r=[a,b,c,e];else{const r=d.r;if(a<r[0])r[0]=a;if(b<r[1])r[1]=b;if(c>r[2])r[2]=c;if(e>r[3])r[3]=e}}
+const markFull=d=>{d.r='full'};
+function flush(t,d,src){const r=d.r;if(!r)return;d.r=null;needsRender=true;const pr=renderer.properties.get(t);
+if(r==='full'||!isGL2||!pr.__webglTexture||pr.__version!==t.version){t.needsUpdate=true;return}
+const x0=Math.max(0,r[0]),y0=Math.max(0,r[1]),x1=Math.min(W,r[2]),y1=Math.min(H,r[3]);if(x1<=x0||y1<=y0)return;
+if((x1-x0)*(y1-y0)>W*H*.55){t.needsUpdate=true;return}
+renderer.state.bindTexture(gl.TEXTURE_2D,pr.__webglTexture);
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+gl.pixelStorei(gl.UNPACK_ROW_LENGTH,W);gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,x0);gl.pixelStorei(gl.UNPACK_SKIP_ROWS,y0);
+gl.texSubImage2D(gl.TEXTURE_2D,0,x0,y0,x1-x0,y1-y0,gl.RGBA,gl.UNSIGNED_BYTE,src);
+gl.pixelStorei(gl.UNPACK_ROW_LENGTH,0);gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,0);gl.pixelStorei(gl.UNPACK_SKIP_ROWS,0);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
+gl.generateMipmap(gl.TEXTURE_2D)}
+/* model */
+let gltf,mesh,Lv=.6,PK=null;
+new THREE.GLTFLoader().load('vase.glb',g=>{gltf=g;g.scene.traverse(o=>{if(o.isMesh)mesh=o});
+mesh.material=new THREE.MeshStandardMaterial({map:tex,bumpMap:bumpTex,bumpScale:.7,roughness:.88,metalness:0,side:THREE.DoubleSide});mesh.castShadow=true;holder.add(g.scene);
+const P=mesh.geometry.attributes.position,U=mesh.geometry.attributes.uv;let s=0;
+for(let i=1;i<P.count&&U.getX(i)===0;i++)s+=Math.hypot(P.getX(i)-P.getX(i-1),P.getY(i)-P.getY(i-1));Lv=s||.6;buildPick();shadowsDirty();$('#load').remove()},
+e=>{if(e.total){const l=$('#load');if(l)l.textContent='جارٍ تحميل الفازة… '+Math.round(e.loaded/e.total*100)+'%'}},
+()=>{$('#load').textContent='تعذّر تحميل vase.glb. افتحي الصفحة من رابط الموقع (مش من الملف مباشرة).'});
+function fit(){if(renderer.xr.isPresenting)return;const m=$('main'),w=m.clientWidth,h=m.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();needsRender=true}
+new ResizeObserver(fit).observe($('main'));
+/* ---- fast picking: triangles grouped in horizontal slices of the vase ---- */
+function buildPick(){const g=mesh.geometry;if(!g.index)return;const P=g.attributes.position,U=g.attributes.uv,I=g.index.array;g.computeBoundingBox();
+const bb=g.boundingBox,NB=96,y0=bb.min.y,sy=(bb.max.y-y0)/NB||1,bins=Array.from({length:NB},()=>[]);
+for(let t=0;t<I.length;t+=3){const a=P.getY(I[t]),b=P.getY(I[t+1]),c=P.getY(I[t+2]);
+const b0=Math.max(0,Math.floor((Math.min(a,b,c)-y0)/sy)),b1=Math.min(NB-1,Math.floor((Math.max(a,b,c)-y0)/sy));for(let k=b0;k<=b1;k++)bins[k].push(t)}
+PK={bins:bins.map(a=>Uint32Array.from(a)),y0,sy,NB,bb,P,U,I,seen:new Uint32Array(I.length/3),stamp:0}}
+const _inv=new THREE.Matrix4(),_lr=new THREE.Ray(),_va=new THREE.Vector3(),_vb=new THREE.Vector3(),_vc=new THREE.Vector3(),_hp=new THREE.Vector3(),_best=new THREE.Vector3(),
+_ua=new THREE.Vector2(),_ub=new THREE.Vector2(),_uc=new THREE.Vector2();
+function pick(worldRay){mesh.updateWorldMatrix(true,false);_inv.copy(mesh.matrixWorld).invert();_lr.copy(worldRay).applyMatrix4(_inv);
+const o=_lr.origin,d=_lr.direction,bb=PK.bb;let t0=0,t1=Infinity;
+for(const k of['x','y','z']){const mn=bb.min[k]-1e-4,mx=bb.max[k]+1e-4;if(Math.abs(d[k])<1e-9){if(o[k]<mn||o[k]>mx)return null;continue}
+let a=(mn-o[k])/d[k],b=(mx-o[k])/d[k];if(a>b){const q=a;a=b;b=q}if(a>t0)t0=a;if(b<t1)t1=b;if(t0>t1)return null}
+const ya=o.y+d.y*t0,yb=o.y+d.y*t1,lo=Math.max(0,Math.floor((Math.min(ya,yb)-PK.y0)/PK.sy)),hi=Math.min(PK.NB-1,Math.floor((Math.max(ya,yb)-PK.y0)/PK.sy));
+const{P,U,I,seen}=PK,st=++PK.stamp;let bd=Infinity,bt=-1;
+for(let k=lo;k<=hi;k++){const bin=PK.bins[k];for(let j=0;j<bin.length;j++){const t=bin[j],ti=t/3;if(seen[ti]===st)continue;seen[ti]=st;
+_va.fromBufferAttribute(P,I[t]);_vb.fromBufferAttribute(P,I[t+1]);_vc.fromBufferAttribute(P,I[t+2]);
+if(_lr.intersectTriangle(_va,_vb,_vc,false,_hp)){const dd=_hp.distanceToSquared(o);if(dd<bd){bd=dd;bt=t;_best.copy(_hp)}}}}
+if(bt<0)return null;_va.fromBufferAttribute(P,I[bt]);_vb.fromBufferAttribute(P,I[bt+1]);_vc.fromBufferAttribute(P,I[bt+2]);
+_ua.fromBufferAttribute(U,I[bt]);_ub.fromBufferAttribute(U,I[bt+1]);_uc.fromBufferAttribute(U,I[bt+2]);
+const uv=THREE.Triangle.getUV(_best,_va,_vb,_vc,_ua,_ub,_uc,new THREE.Vector2());
+return{local:_best.clone(),point:_best.clone().applyMatrix4(mesh.matrixWorld),uv}}
+const reticle=new THREE.Mesh(new THREE.RingGeometry(.07,.09,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x3e8e5a}));reticle.matrixAutoUpdate=false;reticle.visible=false;scene.add(reticle);
+let inAR=false,hitSource=null,placing=true,arSupported=false,placedOnce=false;
+const _tp=new THREE.Vector3(),_cp=new THREE.Vector3(),_cq=new THREE.Quaternion(),_cs=new THREE.Vector3(),_fw=new THREE.Vector3();
+function followSurface(frame){let target=null,surf=false;
+if(frame&&hitSource){const r=frame.getHitTestResults(hitSource);
+if(r.length){const pose=r[0].getPose(renderer.xr.getReferenceSpace());if(pose){reticle.visible=true;reticle.matrix.fromArray(pose.transform.matrix);target=_tp.setFromMatrixPosition(reticle.matrix);surf=true}}else reticle.visible=false}
+if(!target){/* لسه مفيش سطح: الفازة تفضل قدّام الكاميرا علطول */
+const xc=renderer.xr.getCamera(cam);((xc.cameras&&xc.cameras[0])||xc).matrixWorld.decompose(_cp,_cq,_cs);_fw.set(0,0,-1).applyQuaternion(_cq);_fw.y=0;
+if(_fw.lengthSq()<1e-6)_fw.set(0,0,-1);_fw.normalize();target=_tp.copy(_cp).addScaledVector(_fw,.75);target.y-=.35}
+if(!placedOnce){holder.position.copy(target);placedOnce=true}else holder.position.lerp(target,surf?.45:.3);
+holder.visible=true;shadowsDirty()}
+renderer.setAnimationLoop((t,frame)=>{processInput();flush(tex,dP,paint);flush(bumpTex,dK,bump);
+if(renderer.xr.isPresenting){if(placing)followSurface(frame);else reticle.visible=false;renderer.render(scene,cam);return}
+if(ctrl.update())needsRender=true;if(needsRender){needsRender=false;renderer.render(scene,cam)}});
+/* state */
+let tool='brush',color='#b85c38',mode='paint',painting=false,last=null,carry=null,strokeT0=0,pend=null,travel=0,sx=0,sy=0;
+const val=id=>+$('#'+id).value,rgbOf=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(',');
+const T=[mk(1,1),mk(1,1),mk(1,1)],tmp=(i,w,h)=>{const c=T[i];if(c.width!==w||c.height!==h){c.width=w;c.height=h}const x=c.getContext('2d');x.globalCompositeOperation='source-over';x.globalAlpha=1;x.clearRect(0,0,w,h);return{cv:c,c:x}};
+function radial(c,x,y,rx,ry,rgb,a,hard){c.save();c.translate(x,y);c.scale(rx,ry);const g=c.createRadialGradient(0,0,0,0,0,1),h=Math.min(.98,hard);
+g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(h,`rgba(${rgb},${a})`);g.addColorStop(1,`rgba(${rgb},0)`);c.fillStyle=g;c.beginPath();c.arc(0,0,1,0,6.2832);c.fill();c.restore()}
+const dim=(rx,ry)=>[Math.ceil(rx*2)+2,Math.ceil(ry*2)+2];
+function erase(x,y,rx,ry,a,hard){const[w,h]=dim(rx,ry),t=tmp(0,w,h);radial(t.c,w/2,h/2,rx,ry,'0,0,0',a,hard);t.c.globalCompositeOperation='source-in';
+t.c.drawImage(base,x-w/2,y-h/2,w,h,0,0,w,h);pc.drawImage(t.cv,x-w/2,y-h/2);radial(kc,x,y,rx,ry,'128,128,128',a,hard)}
+function pot(x,y,rx,ry,a){const[w,h]=dim(rx,ry);
+const g=(rgb,al,cx)=>{const t=tmp(2,w,h);radial(t.c,w/2,h/2,rx,ry,rgb,al,.5);t.c.globalCompositeOperation='destination-in';t.c.save();
+t.c.translate(-Math.random()*256,-Math.random()*256);t.c.fillStyle=t.c.createPattern(grain,'repeat');t.c.fillRect(0,0,w+256,h+256);t.c.restore();cx.drawImage(t.cv,x-w/2,y-h/2)};
+g(rgbOf(color),Math.min(1,a*1.6),pc);g('255,255,255',a*.8,kc)}
+function blend(x,y,rx,ry,a){const[w,h]=dim(rx,ry),s=tmp(0,w,h);s.c.drawImage(paint,x-w/2,y-h/2,w,h,0,0,w,h);
+if(!carry){carry=mk(Math.min(w,256),Math.min(h,256));carry.getContext('2d').drawImage(s.cv,0,0,carry.width,carry.height);return}
+const m=tmp(1,w,h);m.c.drawImage(carry,0,0,w,h);m.c.globalCompositeOperation='destination-in';radial(m.c,w/2,h/2,rx,ry,'0,0,0',a,.15);
+pc.drawImage(m.cv,x-w/2,y-h/2);const cc=carry.getContext('2d');cc.globalAlpha=.3;cc.drawImage(s.cv,0,0,carry.width,carry.height);cc.globalAlpha=1}
+function stamp(x,y,rx,ry){const flow=val('flow')/100,a=Math.max(.03,flow*flow),hard=val('hard')/100;
+for(const o of[-W,0,W]){const X=x+o;if(X+rx<0||X-rx>W)continue;
+if(tool==='brush')radial(pc,X,y,rx,ry,rgbOf(color),a,hard);else if(tool==='erase')erase(X,y,rx,ry,Math.max(.1,flow),hard);
+else if(tool==='pot')pot(X,y,rx,ry,a);else blend(X,y,rx,ry,Math.min(1,.15+flow*.7));
+mark(dP,X,y,rx,ry);if(tool==='erase'||tool==='pot')mark(dK,X,y,rx,ry)}paintVer++}
+function stroke(h){const p=h.local,r=Math.max(.02,Math.hypot(p.x,p.z)),sz=val('size')/1000;
+const rx=Math.min(250,sz*W/(2*Math.PI*r)),ry=Math.min(250,sz*H/Lv),x=h.uv.x*W,y=h.uv.y*H;
+if(last&&p.distanceTo(last.p)<.09){let dx=x-last.x;if(dx>W/2)dx-=W;else if(dx<-W/2)dx+=W;const dy=y-last.y,n=Math.min(150,Math.max(1,Math.ceil(Math.hypot(dx/rx,dy/ry)/.35)));
+for(let k=1;k<=n;k++)stamp(((last.x+dx*k/n)%W+W)%W,last.y+dy*k/n,rx,ry)}else stamp(x,y,rx,ry);last={x,y,p:p.clone()}}
+/* picking */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function hit(e){if(!mesh)return null;
+if(renderer.xr.isPresenting){const xc=renderer.xr.getCamera(cam),vc=(xc.cameras&&xc.cameras[0])||xc,x=e.clientX/innerWidth*2-1,y=-(e.clientY/innerHeight)*2+1;
+const o=new THREE.Vector3().setFromMatrixPosition(vc.matrix),inv=new THREE.Matrix4().copy(vc.projectionMatrix).invert();
+ray.set(o,new THREE.Vector3(x,y,.5).applyMatrix4(inv).applyMatrix4(vc.matrix).sub(o).normalize())}
+else{const r=cv.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,cam)}
+if(PK)return pick(ray.ray);const i=ray.intersectObject(mesh,false)[0];return i?{local:mesh.worldToLocal(i.point.clone()),point:i.point,uv:i.uv}:null}
+/* undo/redo: GPU-side canvas copies instead of getImageData (no readback stall) */
+const UN=[],RE=[],POOL=[],getC=()=>POOL.pop()||mk(W,H),rel=c=>{if(c&&POOL.length<8)POOL.push(c)};
+function copyTo(dst,src){const x=dst.getContext('2d');x.globalCompositeOperation='copy';x.drawImage(src,0,0);x.globalCompositeOperation='source-over';return dst}
+const capture=wb=>({p:copyTo(getC(),paint),k:wb?copyTo(getC(),bump):null}),drop=s=>{rel(s.p);rel(s.k)};
+function restore(s){copyTo(paint,s.p);markFull(dP);if(s.k){copyTo(bump,s.k);markFull(dK)}paintVer++}
+const snap=wb=>{UN.push(capture(wb));if(UN.length>12)drop(UN.shift());RE.forEach(drop);RE.length=0};
+function undo(){if(!UN.length)return;const s=UN.pop();RE.push(capture(!!s.k));restore(s);drop(s)}
+function redo(){if(!RE.length)return;const s=RE.pop();UN.push(capture(!!s.k));restore(s);drop(s)}
+function cancelStroke(){const s=UN.pop();if(s){restore(s);drop(s)}}
+/* pointer: down is handled at once, moves are merged and processed once per frame */
+const ptrs=new Map();let rot=null,pinch=null;
+function pinchM(){const[a,b]=[...ptrs.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,a:Math.atan2(b.y-a.y,b.x-a.x)}}
+function down(e){if(e.target!==e.currentTarget)return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+if(ptrs.size>=2){/* صباعين = تكبير/تدوير، والنقطة اللي اترسمت بالغلط بتتشال */
+if(painting){painting=false;pend=null;last=null;if(performance.now()-strokeT0<600||travel<24)cancelStroke()}rot=null;
+if(inAR){const m=pinchM();pinch={d0:m.d,a0:m.a,s0:holder.scale.x,r0:holder.rotation.y};try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}}
+else ctrl.enabled=true;return}
+if(inAR&&placing){lockPlacement();return}
+if(inAR&&mode==='rotate'){rot={x:e.clientX};e.currentTarget.setPointerCapture(e.pointerId);return}
+if(mode!=='paint')return;if(!e.isPrimary){painting=false;ctrl.enabled=true;return}
+const h=hit(e);if(!h)return;ctrl.enabled=false;painting=true;last=null;carry=null;strokeT0=performance.now();travel=0;sx=e.clientX;sy=e.clientY;snap(tool==='erase'||tool==='pot');e.currentTarget.setPointerCapture(e.pointerId);stroke(h)}
+function move(e){const p=ptrs.get(e.pointerId);if(p){p.x=e.clientX;p.y=e.clientY}
+if(pinch&&ptrs.size>=2){const m=pinchM();holder.scale.setScalar(Math.min(5,Math.max(.25,pinch.s0*m.d/pinch.d0)));holder.rotation.y=pinch.r0-(m.a-pinch.a0);shadowsDirty();return}
+if(rot){holder.rotation.y+=(e.clientX-rot.x)*.012;rot.x=e.clientX;shadowsDirty();return}if(painting){travel=Math.max(travel,Math.hypot(e.clientX-sx,e.clientY-sy));pend={clientX:e.clientX,clientY:e.clientY}}}
+function processInput(){if(painting&&pend){const h=hit(pend);pend=null;if(h)stroke(h)}}
+function up(e){ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size){if(painting&&pend)processInput();painting=false;last=null;rot=null;pend=null;ctrl.enabled=true}}
+cv.addEventListener('pointerdown',down,true);
+for(const el of[cv,$('#arroot')]){if(el!==cv)el.addEventListener('pointerdown',down);el.addEventListener('pointermove',move)}
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+/* UI */
+const cols=['#b85c38','#d9a441','#e6cca5','#f3ebdd','#6b7f3a','#1f9e9a','#2d5da8','#4b3a8c','#b03a5b','#7e2a3a','#3b2a20','#222222'];
+const sw=$('#sw'),pick_=$('#pick');
+function setColor(c,b){color=c;pick_.value=c;sw.querySelectorAll('button:not(.fill)').forEach(x=>x.classList.toggle('on',x===b))}
+cols.forEach((c,i)=>{const b=document.createElement('button');b.style.background=c;b.onclick=()=>setColor(c,b);sw.insertBefore(b,pick_);if(!i)b.classList.add('on')});
+pick_.oninput=e=>setColor(e.target.value,null);
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('.tool').forEach(x=>x.classList.toggle('on',x===b))});
+$('#undo').onclick=undo;$('#redo').onclick=redo;
+$('#fill').onclick=()=>{snap(false);pc.fillStyle=color;pc.fillRect(0,0,W,H);markFull(dP);paintVer++};
+function setMode(m){mode=m;document.querySelectorAll('.modebtn').forEach(b=>{b.classList.toggle('on',m==='rotate');b.textContent=m==='paint'?'✋':'🖌️'})}
+document.querySelectorAll('.modebtn').forEach(b=>b.onclick=()=>setMode(mode==='paint'?'rotate':'paint'));
+$('#undo2').onclick=undo;$('#redo2').onclick=redo;
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}});
+/* AR fallback (Scene Viewer / Quick Look): model-viewer loads only when needed, export is cached */
+let url=null,urlVer=-1,mvP=null;
+const loadMV=()=>mvP||(mvP=new Promise((res,rej)=>{const s=document.createElement('script');s.type='module';s.src='model-viewer.min.js';s.onload=res;s.onerror=()=>{mvP=null;rej()};document.head.appendChild(s)}));
+function exportGLB(){return new Promise(res=>{const m=mesh.clone(),et=new THREE.Texture(paint);et.format=THREE.RGBFormat;et.flipY=false;et.encoding=THREE.sRGBEncoding;
+m.material=new THREE.MeshStandardMaterial({map:et,roughness:.88,metalness:0,side:THREE.DoubleSide});new THREE.GLTFExporter().parse(m,res,{binary:true})})}
+function showModal(){$('#mvbox').innerHTML=`<model-viewer src="${url}" ar ar-modes="webxr scene-viewer quick-look" ar-scale="auto" camera-controls auto-rotate shadow-intensity="1" environment-image="neutral" interaction-prompt="none" alt="الفازة"><button slot="ar-button" class="arbtn">📱 افتحي بالكاميرا (AR)</button></model-viewer>`;
+const d=$('#dl');d.href=url;d.download='vase-painted.glb';$('#modal').hidden=false}
+async function fallbackAR(){const b=$('#arBtn');b.textContent='⏳ جارٍ التجهيز…';
+try{if(urlVer!==paintVer||!url){const v=paintVer,[r]=await Promise.all([exportGLB(),loadMV()]);if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(new Blob([r],{type:'model/gltf-binary'}));urlVer=v}else await loadMV();showModal()}
+finally{b.textContent='📱 AR'}}
+const idle=f=>(window.requestIdleCallback||setTimeout)(f,{timeout:4000});
+if(navigator.xr)navigator.xr.isSessionSupported('immersive-ar').then(v=>{arSupported=v;if(!v)idle(()=>loadMV().catch(()=>{}))}).catch(()=>idle(()=>loadMV().catch(()=>{})));
+else idle(()=>loadMV().catch(()=>{}));
+/* WebXR */
+const panelHome=$('#panel').nextSibling,root=$('#arroot');
+function lockPlacement(){holder.visible=true;placing=false;reticle.visible=false;$('#arplace').textContent='🔄';$('#arhint').hidden=true;shadowsDirty()}
+async function startAR(){let s;try{
+s=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root}});
+if(!s.domOverlayState){await s.end();throw 0}
+inAR=true;placing=true;placedOnce=false;holder.visible=false;holder.scale.setScalar(1);setMode('paint');$('#arplace').textContent='📍';$('#arhint').hidden=false;root.classList.add('live');root.appendChild($('#panel'));
+s.addEventListener('end',()=>{inAR=false;hitSource=null;reticle.visible=false;pinch=null;ptrs.clear();root.classList.remove('live');document.body.insertBefore($('#panel'),panelHome);
+holder.visible=true;holder.position.set(0,0,0);holder.rotation.y=0;holder.scale.setScalar(1);setMode('paint');shadowsDirty();fit()});
+renderer.xr.setReferenceSpaceType('local');
+const[,vs]=await Promise.all([renderer.xr.setSession(s),s.requestReferenceSpace('viewer')]);
+hitSource=await s.requestHitTestSource({space:vs})}
+catch(e){if(s&&inAR){try{await s.end()}catch(_){}}fallbackAR()}}
+$('#arBtn').onclick=()=>{if(!gltf)return;arSupported&&navigator.xr?startAR():fallbackAR()};
+$('#arexit').onclick=()=>{const s=renderer.xr.getSession();s&&s.end()};
+$('#arplace').onclick=()=>{if(placing)lockPlacement();else{placing=true;$('#arplace').textContent='📍';$('#arhint').hidden=false}};
+$('#close').onclick=()=>{$('#modal').hidden=true;$('#mvbox').innerHTML=''};
+</script></body></html>
